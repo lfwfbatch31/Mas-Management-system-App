@@ -11,21 +11,22 @@ h2{text-align:center;color:#0a6b3a;margin:8px}
 .stat b{font-size:22px;color:#0a6b3a;display:block}
 button{background:#0a6b3a;color:#fff;border:0;padding:10px 12px;border-radius:10px;margin:3px;font-size:15px}
 button.red{background:#c0392b}button.gray{background:#666}button.off{background:#ddd;color:#555}
-input{padding:12px;width:100%;margin:5px 0;border:1px solid #ccc;border-radius:10px;font-size:16px}
-.item{display:grid;grid-template-columns:2fr 1fr 1fr;gap:5px}
+input,select{padding:12px;width:100%;margin:5px 0;border:1px solid #ccc;border-radius:10px;font-size:16px}
+.item{display:grid;grid-template-columns:2fr 1fr 1fr;gap:5px;align-items:center}
 .row{display:flex;justify-content:space-between;align-items:center;padding:6px 0}
 .big{font-size:20px;font-weight:bold}
 .bottom{position:fixed;left:0;right:0;bottom:0;background:#fff;display:flex;box-shadow:0 -2px 8px #0002}
-.bottom button{flex:1;background:#fff;color:#0a6b3a;font-size:16px;padding:14px;margin:0;border-radius:0}
+.bottom button{flex:1;background:#fff;color:#0a6b3a;font-size:15px;padding:14px 2px;margin:0;border-radius:0}
 </style></head><body>
 <h2>🍚 মেস ম্যানেজার</h2><div id="app"></div>
 <div class="bottom">
 <button onclick="view='home';render()">🏠 হোম</button>
+<button onclick="view='bazar';render()">🛒 ম্যানেজার বাজার</button>
 <button onclick="view='settings';render()">⚙️ সেটিং</button>
 <button onclick="logout()">🚪 লগআউট</button>
 </div>
 <script>
-const products=['চাল','ডাল','সয়াবিন তেল','সরিষার তেল','লবণ','হলুদ গুঁড়া','মরিচ গুঁড়া','ধনিয়া গুঁড়া','জিরা','গরম মসলা','পেঁয়াজ','রসুন','আদা','কাঁচা মরিচ','আলু','সবজি','ডিম','মুরগি','গরুর মাংস','খাসির মাংস','মাছ','দুধ','চিনি','চা পাতা','আটা','ময়দা','সেমাই','বিস্কুট','লেবু','শসা','টমেটো','ধনিয়া পাতা','সাবান','ডিটারজেন্ট','হারপিক','গ্যাস বিল','বিদ্যুৎ বিল','পানির বিল','খালার বিল','অন্যান্য'];
+const products=[['চাল','🍚'],['ডাল','🫘'],['সয়াবিন তেল','🫗'],['সরিষার তেল','🫗'],['লবণ','🧂'],['হলুদ গুঁড়া','🟡'],['মরিচ গুঁড়া','🌶️'],['ধনিয়া গুঁড়া','🌿'],['জিরা','🌱'],['গরম মসলা','✨'],['পেঁয়াজ','🧅'],['রসুন','🧄'],['আদা','🫚'],['কাঁচা মরিচ','🌶️'],['আলু','🥔'],['সবজি','🥦'],['ডিম','🥚'],['মুরগি','🍗'],['গরুর মাংস','🥩'],['খাসির মাংস','🍖'],['মাছ','🐟'],['দুধ','🥛'],['চিনি','🍬'],['চা পাতা','🍵'],['আটা','🌾'],['ময়দা','🌾'],['সেমাই','🍜'],['বিস্কুট','🍪'],['লেবু','🍋'],['শসা','🥒'],['টমেটো','🍅'],['ধনিয়া পাতা','🌿'],['সাবান','🧼'],['ডিটারজেন্ট','🧺'],['হারপিক','🧴'],['গ্যাস বিল','🔥'],['বিদ্যুৎ বিল','💡'],['পানির বিল','💧'],['খালার বিল','👩'],['অন্যান্য','📦']];
 let db=JSON.parse(localStorage.getItem('messDB')||'null');
 if(!db){db={pass:'',members:['MD. Amirul Islam','MD. Burhan uddin','MD. Rasel Fokir','MD. Hafizul Haque','MD. Sanaullah','Mst. Ruma Begum','MST. Soniya Alter','MD. Khan'].map((n,i)=>({id:i+1,name:n})),dep:[],exp:[],meals:{}};save();}
 function save(){localStorage.setItem('messDB',JSON.stringify(db));}
@@ -36,10 +37,25 @@ const $=id=>document.getElementById(id),sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
 function memberMeal(id){let t=0;for(let k in db.meals){if(+k.split('_')[1]==id){let m=db.meals[k];t+=(m.b?.5:0)+(m.l?1:0)+(m.d?1:0);}}return t;}
 function totals(){let td=sum(db.dep,x=>x.amt),te=sum(db.exp,x=>x.amt),tm=sum(db.members,m=>memberMeal(m.id));return{td,te,tm,rate:tm?te/tm:0,cash:td-te};}
 function balOf(id,t){let d=sum(db.dep.filter(x=>x.mid==id),x=>x.amt),e=sum(db.exp.filter(x=>x.mid==id),x=>x.amt);return d+e-memberMeal(id)*t.rate;}
+function bazarCard(buyerHtml){return `<div class="card"><b>🛒 বাজার, শুধু পরিমাণ আর দাম বসাও</b>
+${buyerHtml}<div id="items"></div>
+<div class="row"><span>মোট বাজার</span><b id="itemTotal">৳0</b></div>
+<button onclick="addBazar()">বাজার যোগ করো, জমায় উঠবে</button></div>`;}
 function render(){if(!sessionStorage.ok)return;let t=totals(),h='';
 if(view=='settings'){h=`<div class="card"><b>⚙️ সেটিং</b><br>
 <button onclick="changePass()">পাসওয়ার্ড সংশোধন</button>
 <button class="red" onclick="logout()">লগআউট</button></div>`;}
+if(view=='bazar'){
+ let opts=db.members.map(m=>`<option value="${m.id}">${m.name}</option>`).join('');
+ h=`<div class="grid">
+ <div class="stat">মোট জমা<b>৳${t.td}</b></div><div class="stat">মোট খরচ<b>৳${t.te}</b></div>
+ <div class="stat">অবশিষ্ট টাকা<b>৳${t.cash}</b></div><div class="stat">মিল রেট<b>৳${t.rate.toFixed(2)}</b></div></div>`
+ +bazarCard(`<label>কে বাজার করলো, ম্যানেজারের নাম বাছো</label><select id="buyer">${opts}</select>`)
+ +`<div class="card"><b>সবার নামে বণ্টন</b>`;
+ db.members.forEach(m=>{let meal=memberMeal(m.id),bal=balOf(m.id,t);
+  h+=`<div class="row"><span>👤 ${m.name}<br><small>মিল ${meal} | খাওয়ার খরচ ৳${(meal*t.rate).toFixed(0)}</small></span><b style="color:${bal>=0?'green':'red'}">${bal>=0?'পাবে':'দিবে'} ৳${Math.abs(bal).toFixed(0)}</b></div><hr>`;});
+ h+='</div>';
+}
 if(view=='home'){
  h=`<div class="grid">
  <div class="stat">মোট জমা<b>৳${t.td}</b></div><div class="stat">মোট খরচ<b>৳${t.te}</b></div>
@@ -69,31 +85,29 @@ if(view=='member'){
  <div class="row"><span>অবশিষ্ট</span><b style="color:${bal>=0?'green':'red'}">${bal>=0?'পাবে':'দিবে'} ৳${Math.abs(bal).toFixed(0)}</b></div>
  <button onclick="editName()">নাম সংশোধন</button></div>
  <div class="card"><b>💰 টাকা জমা</b><input id="dAmt" type="number" placeholder="কত টাকা">
- <button onclick="addDep()">জমা করো</button></div>
- <div class="card"><b>🛒 মেসের বাজার, শুধু পরিমাণ আর দাম বসাও</b>
- <div id="items"></div>
- <div class="row"><span>মোট বাজার</span><b id="itemTotal">৳0</b></div>
- <button onclick="addBazar()">বাজার যোগ করো, জমায় উঠবে</button></div>
- <div class="card"><b>সব লেনদেন</b>`;
+ <button onclick="addDep()">জমা করো</button></div>`
+ +bazarCard('')
+ +`<div class="card"><b>সব লেনদেন</b>`;
  db.dep.filter(x=>x.mid==cur).forEach(x=>h+=`<div class="row"><span>জমা ৳${x.amt} <small>${x.date}</small></span><span><button onclick="editRec('dep',${x.id})">সংশোধন</button><button class="red" onclick="delRec('dep',${x.id})">মুছো</button></span></div>`);
  db.exp.filter(x=>x.mid==cur).forEach(x=>h+=`<div class="row"><span>বাজার ৳${x.amt}<br><small>${x.note||''} ${x.date}</small></span><span><button onclick="editRec('exp',${x.id})">সংশোধন</button><button class="red" onclick="delRec('exp',${x.id})">মুছো</button></span></div>`);
  h+='</div>';
 }
 $('app').innerHTML=h;
-if(view=='member')showProducts();
+if(view=='member'||view=='bazar')showProducts();
 }
-function showProducts(){$('items').innerHTML=products.map(n=>`<div class="item">
-<input value="${n}" readonly>
+function showProducts(){$('items').innerHTML=products.map(p=>`<div class="item">
+<input value="${p[1]} ${p[0]}" readonly>
 <input class="iqty" type="number" placeholder="পরিমাণ" oninput="calcItems()">
 <input class="iprice" type="number" placeholder="দাম" oninput="calcItems()"></div>`).join('');}
 function calcItems(){let t=0;document.querySelectorAll('#items .item').forEach(r=>{
  let q=+r.querySelector('.iqty').value||0,p=+r.querySelector('.iprice').value||0;t+=q&&p?q*p:p;});
  $('itemTotal').textContent='৳'+t;return t;}
 function addBazar(){let total=calcItems();if(!total)return alert('দাম বসাও');
+ let buyer=view=='bazar'?+$('buyer').value:cur;
  let note=[...document.querySelectorAll('#items .item')].map(r=>{
   let n=r.children[0].value,q=r.querySelector('.iqty').value,p=r.querySelector('.iprice').value;
   return p?`${n} ${q||''} ৳${p}`:'';}).filter(Boolean).join(', ');
- db.exp.push({id:Date.now(),mid:cur,amt:total,note,date:new Date().toLocaleDateString('en-GB')});save();render();}
+ db.exp.push({id:Date.now(),mid:buyer,amt:total,note,date:new Date().toLocaleDateString('en-GB')});save();render();}
 function addDep(){let amt=+$('dAmt').value;if(!amt)return alert('টাকা লিখো');
  db.dep.push({id:Date.now(),mid:cur,amt,date:new Date().toLocaleDateString('en-GB')});save();render();}
 function tog(id,k){let key=selDate+'_'+id;db.meals[key][k]=db.meals[key][k]?0:1;save();render();}
