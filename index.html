@@ -12,18 +12,20 @@ h2{text-align:center;color:#0a6b3a;margin:8px}
 button{background:#0a6b3a;color:#fff;border:0;padding:10px 12px;border-radius:10px;margin:3px;font-size:15px}
 button.red{background:#c0392b}button.gray{background:#666}button.off{background:#ddd;color:#555}
 input{padding:12px;width:100%;margin:5px 0;border:1px solid #ccc;border-radius:10px;font-size:16px}
+.item{display:grid;grid-template-columns:2fr 1fr 1fr;gap:5px}
 .row{display:flex;justify-content:space-between;align-items:center;padding:6px 0}
 .big{font-size:20px;font-weight:bold}
 .bottom{position:fixed;left:0;right:0;bottom:0;background:#fff;display:flex;box-shadow:0 -2px 8px #0002}
-.bottom button{flex:1;background:#fff;color:#0a6b3a;font-size:17px;padding:14px;margin:0;border-radius:0}
+.bottom button{flex:1;background:#fff;color:#0a6b3a;font-size:16px;padding:14px;margin:0;border-radius:0}
 </style></head><body>
 <h2>🍚 মেস ম্যানেজার</h2><div id="app"></div>
 <div class="bottom">
 <button onclick="view='home';render()">🏠 হোম</button>
-<button onclick="view='home';render()">🧮 হিসাব</button>
-<button onclick="view='home';render()">👥 সদস্য</button>
+<button onclick="view='settings';render()">⚙️ সেটিং</button>
+<button onclick="logout()">🚪 লগআউট</button>
 </div>
 <script>
+const products=['চাল','ডাল','সয়াবিন তেল','সরিষার তেল','লবণ','হলুদ গুঁড়া','মরিচ গুঁড়া','ধনিয়া গুঁড়া','জিরা','গরম মসলা','পেঁয়াজ','রসুন','আদা','কাঁচা মরিচ','আলু','সবজি','ডিম','মুরগি','গরুর মাংস','খাসির মাংস','মাছ','দুধ','চিনি','চা পাতা','আটা','ময়দা','সেমাই','বিস্কুট','লেবু','শসা','টমেটো','ধনিয়া পাতা','সাবান','ডিটারজেন্ট','হারপিক','গ্যাস বিল','বিদ্যুৎ বিল','পানির বিল','খালার বিল','অন্যান্য'];
 let db=JSON.parse(localStorage.getItem('messDB')||'null');
 if(!db){db={pass:'',members:['MD. Amirul Islam','MD. Burhan uddin','MD. Rasel Fokir','MD. Hafizul Haque','MD. Sanaullah','Mst. Ruma Begum','MST. Soniya Alter','MD. Khan'].map((n,i)=>({id:i+1,name:n})),dep:[],exp:[],meals:{}};save();}
 function save(){localStorage.setItem('messDB',JSON.stringify(db));}
@@ -33,12 +35,16 @@ let view='home',cur=null,selDate=new Date().toISOString().slice(0,10);
 const $=id=>document.getElementById(id),sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
 function memberMeal(id){let t=0;for(let k in db.meals){if(+k.split('_')[1]==id){let m=db.meals[k];t+=(m.b?.5:0)+(m.l?1:0)+(m.d?1:0);}}return t;}
 function totals(){let td=sum(db.dep,x=>x.amt),te=sum(db.exp,x=>x.amt),tm=sum(db.members,m=>memberMeal(m.id));return{td,te,tm,rate:tm?te/tm:0,cash:td-te};}
+function balOf(id,t){let d=sum(db.dep.filter(x=>x.mid==id),x=>x.amt),e=sum(db.exp.filter(x=>x.mid==id),x=>x.amt);return d+e-memberMeal(id)*t.rate;}
 function render(){if(!sessionStorage.ok)return;let t=totals(),h='';
+if(view=='settings'){h=`<div class="card"><b>⚙️ সেটিং</b><br>
+<button onclick="changePass()">পাসওয়ার্ড সংশোধন</button>
+<button class="red" onclick="logout()">লগআউট</button></div>`;}
 if(view=='home'){
  h=`<div class="grid">
  <div class="stat">মোট জমা<b>৳${t.td}</b></div><div class="stat">মোট খরচ<b>৳${t.te}</b></div>
  <div class="stat">অবশিষ্ট টাকা<b>৳${t.cash}</b></div><div class="stat">মিল রেট<b>৳${t.rate.toFixed(2)}</b></div></div>
- <div class="card"><b>📅 আজকের মিল, বন্ধ করতে বাটনে চাপ দাও</b>
+ <div class="card"><b>📅 এই দিনে যারা খাবে তাদের মিল চালু রাখো</b>
  <input type="date" value="${selDate}" onchange="selDate=this.value;render()">`;
  db.members.forEach(m=>{let k=selDate+'_'+m.id;let x=db.meals[k]||{b:1,l:1,d:1};db.meals[k]=x;
   h+=`<div class="row"><span>${m.name}</span><span>
@@ -46,41 +52,59 @@ if(view=='home'){
   <button class="${x.l?'':'off'}" onclick="tog(${m.id},'l')">দুপুর ১</button>
   <button class="${x.d?'':'off'}" onclick="tog(${m.id},'d')">রাত ১</button></span></div>`;});
  h+='</div><div class="card"><b>👥 সদস্যরা, নামে চাপ দিলে তার হিসাব</b>';
- db.members.forEach(m=>{let d=sum(db.dep.filter(x=>x.mid==m.id),x=>x.amt),meal=memberMeal(m.id),bal=d-meal*t.rate;
-  h+=`<div class="row" onclick="cur=${m.id};view='member';render()"><span>👤 ${m.name}<br><small>মিল ${meal} | জমা ৳${d}</small></span><b style="color:${bal>=0?'green':'red'}">${bal>=0?'পাবে':'দিবে'} ৳${Math.abs(bal).toFixed(0)}</b></div><hr>`;});
+ db.members.forEach(m=>{let meal=memberMeal(m.id),bal=balOf(m.id,t);
+  h+=`<div class="row" onclick="cur=${m.id};view='member';render()"><span>👤 ${m.name}<br><small>মিল ${meal} | খাওয়ার খরচ ৳${(meal*t.rate).toFixed(0)}</small></span><b style="color:${bal>=0?'green':'red'}">${bal>=0?'পাবে':'দিবে'} ৳${Math.abs(bal).toFixed(0)}</b></div><hr>`;});
  h+=`</div><div class="card"><b>নতুন সদস্য</b><input id="newName" placeholder="নাম লিখো বা মুখে বলো">
  <button onclick="voice('newName')">🎤 মুখে বলো</button><button onclick="addMember()">যোগ করো</button></div>`;
 }
 if(view=='member'){
- let m=db.members.find(x=>x.id==cur),d=sum(db.dep.filter(x=>x.mid==cur),x=>x.amt),e=sum(db.exp.filter(x=>x.mid==cur),x=>x.amt),meal=memberMeal(cur),cost=meal*t.rate,bal=d-cost;
+ let m=db.members.find(x=>x.id==cur),d=sum(db.dep.filter(x=>x.mid==cur),x=>x.amt),e=sum(db.exp.filter(x=>x.mid==cur),x=>x.amt),meal=memberMeal(cur),cost=meal*t.rate,bal=balOf(cur,t);
  h=`<button class="gray" onclick="view='home';render()">⬅ ফিরে যাও</button>
  <div class="card"><div class="big">👤 ${m.name}</div>
- <div class="row"><span>জমা দিছে</span><b>৳${d}</b></div>
- <div class="row"><span>বাজার খরচ করছে</span><b>৳${e}</b></div>
+ <div class="row"><span>নগদ জমা</span><b>৳${d}</b></div>
+ <div class="row"><span>নিজের টাকায় বাজার, জমা হিসাবে</span><b>৳${e}</b></div>
+ <div class="row"><span>মোট জমা</span><b>৳${d+e}</b></div>
  <div class="row"><span>মোট মিল</span><b>${meal}</b></div>
- <div class="row"><span>খাওয়ার খরচ</span><b>৳${cost.toFixed(0)}</b></div>
+ <div class="row"><span>মিলের খরচ</span><b>৳${cost.toFixed(0)}</b></div>
  <div class="row"><span>অবশিষ্ট</span><b style="color:${bal>=0?'green':'red'}">${bal>=0?'পাবে':'দিবে'} ৳${Math.abs(bal).toFixed(0)}</b></div>
  <button onclick="editName()">নাম সংশোধন</button></div>
  <div class="card"><b>💰 টাকা জমা</b><input id="dAmt" type="number" placeholder="কত টাকা">
- <button onclick="addRec('dep')">জমা করো</button></div>
- <div class="card"><b>🛒 বাজার খরচ</b><input id="eAmt" type="number" placeholder="কত টাকা">
- <input id="eNote" placeholder="কি বাজার">
- <button onclick="voice('eNote')">🎤 মুখে বলো</button>
- <button onclick="addRec('exp')">খরচ যোগ করো</button></div>
+ <button onclick="addDep()">জমা করো</button></div>
+ <div class="card"><b>🛒 মেসের বাজার, শুধু পরিমাণ আর দাম বসাও</b>
+ <div id="items"></div>
+ <div class="row"><span>মোট বাজার</span><b id="itemTotal">৳0</b></div>
+ <button onclick="addBazar()">বাজার যোগ করো, জমায় উঠবে</button></div>
  <div class="card"><b>সব লেনদেন</b>`;
  db.dep.filter(x=>x.mid==cur).forEach(x=>h+=`<div class="row"><span>জমা ৳${x.amt} <small>${x.date}</small></span><span><button onclick="editRec('dep',${x.id})">সংশোধন</button><button class="red" onclick="delRec('dep',${x.id})">মুছো</button></span></div>`);
- db.exp.filter(x=>x.mid==cur).forEach(x=>h+=`<div class="row"><span>খরচ ৳${x.amt} ${x.note||''} <small>${x.date}</small></span><span><button onclick="editRec('exp',${x.id})">সংশোধন</button><button class="red" onclick="delRec('exp',${x.id})">মুছো</button></span></div>`);
+ db.exp.filter(x=>x.mid==cur).forEach(x=>h+=`<div class="row"><span>বাজার ৳${x.amt}<br><small>${x.note||''} ${x.date}</small></span><span><button onclick="editRec('exp',${x.id})">সংশোধন</button><button class="red" onclick="delRec('exp',${x.id})">মুছো</button></span></div>`);
  h+='</div>';
 }
-$('app').innerHTML=h;}
+$('app').innerHTML=h;
+if(view=='member')showProducts();
+}
+function showProducts(){$('items').innerHTML=products.map(n=>`<div class="item">
+<input value="${n}" readonly>
+<input class="iqty" type="number" placeholder="পরিমাণ" oninput="calcItems()">
+<input class="iprice" type="number" placeholder="দাম" oninput="calcItems()"></div>`).join('');}
+function calcItems(){let t=0;document.querySelectorAll('#items .item').forEach(r=>{
+ let q=+r.querySelector('.iqty').value||0,p=+r.querySelector('.iprice').value||0;t+=q&&p?q*p:p;});
+ $('itemTotal').textContent='৳'+t;return t;}
+function addBazar(){let total=calcItems();if(!total)return alert('দাম বসাও');
+ let note=[...document.querySelectorAll('#items .item')].map(r=>{
+  let n=r.children[0].value,q=r.querySelector('.iqty').value,p=r.querySelector('.iprice').value;
+  return p?`${n} ${q||''} ৳${p}`:'';}).filter(Boolean).join(', ');
+ db.exp.push({id:Date.now(),mid:cur,amt:total,note,date:new Date().toLocaleDateString('en-GB')});save();render();}
+function addDep(){let amt=+$('dAmt').value;if(!amt)return alert('টাকা লিখো');
+ db.dep.push({id:Date.now(),mid:cur,amt,date:new Date().toLocaleDateString('en-GB')});save();render();}
 function tog(id,k){let key=selDate+'_'+id;db.meals[key][k]=db.meals[key][k]?0:1;save();render();}
 function addMember(){let n=$('newName').value.trim();if(!n)return alert('নাম লিখো');db.members.push({id:Date.now(),name:n});save();render();}
 function editName(){let m=db.members.find(x=>x.id==cur);let n=prompt('নতুন নাম',m.name);if(n){m.name=n;save();render();}}
-function addRec(type){let amt=+(type=='dep'?$('dAmt').value:$('eAmt').value);if(!amt)return alert('টাকা লিখো');
- db[type].push({id:Date.now(),mid:cur,amt,note:type=='exp'?$('eNote').value:'',date:new Date().toLocaleDateString('en-GB')});save();render();}
 function editRec(type,id){let x=db[type].find(y=>y.id==id);let a=prompt('সঠিক টাকা',x.amt);if(a){x.amt=+a;save();render();}}
 function delRec(type,id){if(confirm('মুছে ফেলবা?')){db[type]=db[type].filter(y=>y.id!=id);save();render();}}
-function voice(id){let R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return alert('Chrome e khulo, net lagbe');
+function changePass(){let old=prompt('আগের পাসওয়ার্ড দাও');if(old!==db.pass)return alert('ভুল পাসওয়ার্ড');
+ let n=prompt('নতুন পাসওয়ার্ড বসাও');if(n){db.pass=n;save();alert('পাসওয়ার্ড বদলানো হইছে');}}
+function logout(){sessionStorage.removeItem('ok');location.reload();}
+function voice(id){let R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return alert('Chrome এ খুলো, নেট লাগবে');
  let r=new R();r.lang='bn-BD';r.onresult=e=>{$(id).value=e.results[0][0].transcript;};r.start();}
 render();
 </script></body></html>
