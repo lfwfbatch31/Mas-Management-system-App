@@ -36,15 +36,15 @@ else if(!sessionStorage.ok){let p=prompt('পাসওয়ার্ড দা�
 let view='home',cur=null,selDate=new Date().toISOString().slice(0,10),selMonth=new Date().toISOString().slice(0,7);
 const $=id=>document.getElementById(id),sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
 const today=()=>new Date().toISOString().slice(0,10);
-const nameOf=id=>(db.members.find(m=>m.id==id)||{}).name||'';
+const nameOf=id=>id==0?'সবার নামে':(db.members.find(m=>m.id==id)||{}).name||'';
 function isoOf(x){if(x.iso)return x.iso;let p=(x.date||'').split('/');return p.length==3?`${p[2]}-${p[1]}-${p[0]}`:'';}
 function memberMeal(id,month){let t=0;for(let k in db.meals){let d=k.split('_')[0];if(month&&!d.startsWith(month))continue;if(+k.split('_')[1]==id){let m=db.meals[k];t+=(m.b?.5:0)+(m.l?1:0)+(m.d?1:0);}}return t;}
 function totals(){let td=sum(db.dep,x=>x.amt),te=sum(db.exp,x=>x.amt),tm=sum(db.members,m=>memberMeal(m.id));return{td,te,tm,rate:tm?te/tm:0,cash:td-te};}
 function balOf(id,t){let d=sum(db.dep.filter(x=>x.mid==id),x=>x.amt),e=sum(db.exp.filter(x=>x.mid==id),x=>x.amt);return d+e-memberMeal(id)*t.rate;}
-function bazarCard(buyerHtml){return `<div class="card"><b>🛒 বাজার, শুধু পরিমাণ আর দাম বসাও</b>
-${buyerHtml}<div id="items"></div>
+function bazarCard(){return `<div class="card"><b>🛒 বাজার, শুধু পরিমাণ আর দাম বসাও</b>
+<div>এই বাজার কোনো ব্যক্তির নামে না, সবার নামে উঠবে</div><div id="items"></div>
 <div class="row"><span>মোট বাজার</span><b id="itemTotal">৳0</b></div>
-<button onclick="addBazar()">বাজার যোগ করো, জমায় উঠবে</button></div>`;}
+<button onclick="addBazar()">বাজার যোগ করো, সবার নামে উঠবে</button></div>`;}
 function monthData(){let exp=db.exp.filter(x=>isoOf(x).startsWith(selMonth)).sort((a,b)=>isoOf(a).localeCompare(isoOf(b)));
  let dep=db.dep.filter(x=>isoOf(x).startsWith(selMonth));
  let te=sum(exp,x=>x.amt),tm=sum(db.members,m=>memberMeal(m.id,selMonth));
@@ -70,11 +70,10 @@ if(view=='report'){let r=monthData();
  h+='</div>';
 }
 if(view=='bazar'){
- let opts=db.members.map(m=>`<option value="${m.id}">${m.name}</option>`).join('');
  h=`<div class="grid">
  <div class="stat">মোট জমা<b>৳${t.td}</b></div><div class="stat">মোট খরচ<b>৳${t.te}</b></div>
  <div class="stat">অবশিষ্ট টাকা<b>৳${t.cash}</b></div><div class="stat">মিল রেট<b>৳${t.rate.toFixed(2)}</b></div></div>`
- +bazarCard(`<label>কে বাজার করলো, ম্যানেজারের নাম বাছো</label><select id="buyer">${opts}</select>`)
+ +bazarCard()
  +`<div class="card"><b>সবার নামে বণ্টন</b>`;
  db.members.forEach(m=>{let meal=memberMeal(m.id),bal=balOf(m.id,t);
   h+=`<div class="row"><span>👤 ${m.name}<br><small>মিল ${meal} | খাওয়ার খরচ ৳${(meal*t.rate).toFixed(0)}</small></span><b style="color:${bal>=0?'green':'red'}">${bal>=0?'পাবে':'দিবে'} ৳${Math.abs(bal).toFixed(0)}</b></div><hr>`;});
@@ -109,17 +108,16 @@ if(view=='member'){
  <div class="row"><span>অবশিষ্ট</span><b style="color:${bal>=0?'green':'red'}">${bal>=0?'পাবে':'দিবে'} ৳${Math.abs(bal).toFixed(0)}</b></div>
  <button onclick="editName()">নাম সংশোধন</button></div>
  <div class="card"><b>💰 টাকা জমা</b><input id="dAmt" type="number" placeholder="কত টাকা">
- <button onclick="addDep()">জমা করো</button></div>`
- +bazarCard('')
- +`<div class="card"><b>সব লেনদেন</b>`;
+ <button onclick="addDep()">জমা করো</button></div>
+ <div class="card"><b>সব লেনদেন</b>`;
  db.dep.filter(x=>x.mid==cur).forEach(x=>h+=`<div class="row"><span>জমা ৳${x.amt} <small>${x.date}</small></span><span><button onclick="editRec('dep',${x.id})">সংশোধন</button><button class="red" onclick="delRec('dep',${x.id})">মুছো</button></span></div>`);
  db.exp.filter(x=>x.mid==cur).forEach(x=>h+=`<div class="row"><span>বাজার ৳${x.amt}<br><small>${x.note||''} ${x.date}</small></span><span><button onclick="editRec('exp',${x.id})">সংশোধন</button><button class="red" onclick="delRec('exp',${x.id})">মুছো</button></span></div>`);
  h+='</div>';
 }
 $('app').innerHTML=h;
-if(view=='member'||view=='bazar')showProducts();
+if(view=='bazar')showProducts();
 }
-function downloadExcel(){let r=monthData();let rows=[['তারিখ','কে বাজার করলো','পণ্য','টাকা']];
+function downloadExcel(){let r=monthData();let rows=[['তারিখ','কার নামে','পণ্য','টাকা']];
  r.exp.forEach(x=>rows.push([isoOf(x),nameOf(x.mid),x.note||'',x.amt]));
  rows.push([],['মোট খরচ','','',r.te],['মোট মিল','','',r.tm],['মিল রেট','','',r.rate.toFixed(2)],[],
  ['নাম','মিল','জমা','খাওয়ার খরচ','পাবে/দিবে']);
@@ -137,11 +135,10 @@ function calcItems(){let t=0;document.querySelectorAll('#items .item').forEach(r
  let q=+r.querySelector('.iqty').value||0,p=+r.querySelector('.iprice').value||0;t+=q&&p?q*p:p;});
  $('itemTotal').textContent='৳'+t;return t;}
 function addBazar(){let total=calcItems();if(!total)return alert('দাম বসাও');
- let buyer=view=='bazar'?+$('buyer').value:cur;
  let note=[...document.querySelectorAll('#items .item')].map(r=>{
   let n=r.children[0].value,q=r.querySelector('.iqty').value,p=r.querySelector('.iprice').value;
   return p?`${n} ${q||''} ৳${p}`:'';}).filter(Boolean).join(', ');
- db.exp.push({id:Date.now(),mid:buyer,amt:total,note,iso:today(),date:new Date().toLocaleDateString('en-GB')});save();render();}
+ db.exp.push({id:Date.now(),mid:0,amt:total,note,iso:today(),date:new Date().toLocaleDateString('en-GB')});save();render();}
 function addDep(){let amt=+$('dAmt').value;if(!amt)return alert('টাকা লিখো');
  db.dep.push({id:Date.now(),mid:cur,amt,iso:today(),date:new Date().toLocaleDateString('en-GB')});save();render();}
 function tog(id,k){let key=selDate+'_'+id;db.meals[key][k]=db.meals[key][k]?0:1;save();render();}
