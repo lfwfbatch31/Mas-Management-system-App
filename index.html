@@ -16,12 +16,13 @@ input,select{padding:12px;width:100%;margin:5px 0;border:1px solid #ccc;border-r
 .row{display:flex;justify-content:space-between;align-items:center;padding:6px 0}
 .big{font-size:20px;font-weight:bold}
 .bottom{position:fixed;left:0;right:0;bottom:0;background:#fff;display:flex;box-shadow:0 -2px 8px #0002}
-.bottom button{flex:1;background:#fff;color:#0a6b3a;font-size:15px;padding:14px 2px;margin:0;border-radius:0}
+.bottom button{flex:1;background:#fff;color:#0a6b3a;font-size:14px;padding:14px 2px;margin:0;border-radius:0}
 </style></head><body>
 <h2>🍚 মেস ম্যানেজার</h2><div id="app"></div>
 <div class="bottom">
 <button onclick="view='home';render()">🏠 হোম</button>
-<button onclick="view='bazar';render()">🛒 ম্যানেজার বাজার</button>
+<button onclick="view='bazar';render()">🛒 বাজার</button>
+<button onclick="view='report';render()">📊 রিপোর্ট</button>
 <button onclick="view='settings';render()">⚙️ সেটিং</button>
 <button onclick="logout()">🚪 লগআউট</button>
 </div>
@@ -32,19 +33,42 @@ if(!db){db={pass:'',members:['MD. Amirul Islam','MD. Burhan uddin','MD. Rasel Fo
 function save(){localStorage.setItem('messDB',JSON.stringify(db));}
 if(!db.pass){let p=prompt('নতুন পাসওয়ার্ড বসাও');if(p){db.pass=p;save();sessionStorage.ok=1;}}
 else if(!sessionStorage.ok){let p=prompt('পাসওয়ার্ড দাও');if(p===db.pass)sessionStorage.ok=1;else document.body.innerHTML='<h2>ভুল পাসওয়ার্ড</h2>';}
-let view='home',cur=null,selDate=new Date().toISOString().slice(0,10);
+let view='home',cur=null,selDate=new Date().toISOString().slice(0,10),selMonth=new Date().toISOString().slice(0,7);
 const $=id=>document.getElementById(id),sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
-function memberMeal(id){let t=0;for(let k in db.meals){if(+k.split('_')[1]==id){let m=db.meals[k];t+=(m.b?.5:0)+(m.l?1:0)+(m.d?1:0);}}return t;}
+const today=()=>new Date().toISOString().slice(0,10);
+const nameOf=id=>(db.members.find(m=>m.id==id)||{}).name||'';
+function isoOf(x){if(x.iso)return x.iso;let p=(x.date||'').split('/');return p.length==3?`${p[2]}-${p[1]}-${p[0]}`:'';}
+function memberMeal(id,month){let t=0;for(let k in db.meals){let d=k.split('_')[0];if(month&&!d.startsWith(month))continue;if(+k.split('_')[1]==id){let m=db.meals[k];t+=(m.b?.5:0)+(m.l?1:0)+(m.d?1:0);}}return t;}
 function totals(){let td=sum(db.dep,x=>x.amt),te=sum(db.exp,x=>x.amt),tm=sum(db.members,m=>memberMeal(m.id));return{td,te,tm,rate:tm?te/tm:0,cash:td-te};}
 function balOf(id,t){let d=sum(db.dep.filter(x=>x.mid==id),x=>x.amt),e=sum(db.exp.filter(x=>x.mid==id),x=>x.amt);return d+e-memberMeal(id)*t.rate;}
 function bazarCard(buyerHtml){return `<div class="card"><b>🛒 বাজার, শুধু পরিমাণ আর দাম বসাও</b>
 ${buyerHtml}<div id="items"></div>
 <div class="row"><span>মোট বাজার</span><b id="itemTotal">৳0</b></div>
 <button onclick="addBazar()">বাজার যোগ করো, জমায় উঠবে</button></div>`;}
+function monthData(){let exp=db.exp.filter(x=>isoOf(x).startsWith(selMonth)).sort((a,b)=>isoOf(a).localeCompare(isoOf(b)));
+ let dep=db.dep.filter(x=>isoOf(x).startsWith(selMonth));
+ let te=sum(exp,x=>x.amt),tm=sum(db.members,m=>memberMeal(m.id,selMonth));
+ return{exp,dep,te,tm,rate:tm?te/tm:0};}
 function render(){if(!sessionStorage.ok)return;let t=totals(),h='';
 if(view=='settings'){h=`<div class="card"><b>⚙️ সেটিং</b><br>
 <button onclick="changePass()">পাসওয়ার্ড সংশোধন</button>
 <button class="red" onclick="logout()">লগআউট</button></div>`;}
+if(view=='report'){let r=monthData();
+ h=`<div class="card"><b>📊 মাসের রিপোর্ট</b>
+ <input type="month" value="${selMonth}" onchange="selMonth=this.value;render()">
+ <div class="row"><span>মোট খরচ</span><b>৳${r.te}</b></div>
+ <div class="row"><span>মোট মিল</span><b>${r.tm}</b></div>
+ <div class="row"><span>মিল রেট</span><b>৳${r.rate.toFixed(2)}</b></div>
+ <button onclick="downloadExcel()">⬇️ Excel ডাউনলোড</button></div>
+ <div class="card"><b>তারিখ অনুযায়ী সব খরচ</b>`;
+ if(!r.exp.length)h+='<div>এই মাসে কোনো খরচ নাই</div>';
+ r.exp.forEach(x=>h+=`<div class="row"><span>${isoOf(x)}<br>${nameOf(x.mid)}<br><small>${x.note||''}</small></span><b>৳${x.amt}</b></div><hr>`);
+ h+='</div><div class="card"><b>সবার হিসাব</b>';
+ db.members.forEach(m=>{let meal=memberMeal(m.id,selMonth),cost=meal*r.rate;
+  let d=sum(r.dep.filter(x=>x.mid==m.id),x=>x.amt),e=sum(r.exp.filter(x=>x.mid==m.id),x=>x.amt),bal=d+e-cost;
+  h+=`<div class="row"><span>👤 ${m.name}<br><small>মিল ${meal} | জমা ৳${d+e} | খরচ ৳${cost.toFixed(0)}</small></span><b style="color:${bal>=0?'green':'red'}">${bal>=0?'পাবে':'দিবে'} ৳${Math.abs(bal).toFixed(0)}</b></div><hr>`;});
+ h+='</div>';
+}
 if(view=='bazar'){
  let opts=db.members.map(m=>`<option value="${m.id}">${m.name}</option>`).join('');
  h=`<div class="grid">
@@ -95,6 +119,16 @@ if(view=='member'){
 $('app').innerHTML=h;
 if(view=='member'||view=='bazar')showProducts();
 }
+function downloadExcel(){let r=monthData();let rows=[['তারিখ','কে বাজার করলো','পণ্য','টাকা']];
+ r.exp.forEach(x=>rows.push([isoOf(x),nameOf(x.mid),x.note||'',x.amt]));
+ rows.push([],['মোট খরচ','','',r.te],['মোট মিল','','',r.tm],['মিল রেট','','',r.rate.toFixed(2)],[],
+ ['নাম','মিল','জমা','খাওয়ার খরচ','পাবে/দিবে']);
+ db.members.forEach(m=>{let meal=memberMeal(m.id,selMonth),cost=meal*r.rate;
+  let d=sum(r.dep.filter(x=>x.mid==m.id),x=>x.amt),e=sum(r.exp.filter(x=>x.mid==m.id),x=>x.amt);
+  rows.push([m.name,meal,d+e,cost.toFixed(0),(d+e-cost).toFixed(0)]);});
+ let csv='\ufeff'+rows.map(row=>row.map(c=>`"${String(c).replaceAll('"','""')}"`).join(',')).join('\n');
+ let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+ a.download='mess-report-'+selMonth+'.csv';a.click();}
 function showProducts(){$('items').innerHTML=products.map(p=>`<div class="item">
 <input value="${p[1]} ${p[0]}" readonly>
 <input class="iqty" type="number" placeholder="পরিমাণ" oninput="calcItems()">
@@ -107,9 +141,9 @@ function addBazar(){let total=calcItems();if(!total)return alert('দাম ব�
  let note=[...document.querySelectorAll('#items .item')].map(r=>{
   let n=r.children[0].value,q=r.querySelector('.iqty').value,p=r.querySelector('.iprice').value;
   return p?`${n} ${q||''} ৳${p}`:'';}).filter(Boolean).join(', ');
- db.exp.push({id:Date.now(),mid:buyer,amt:total,note,date:new Date().toLocaleDateString('en-GB')});save();render();}
+ db.exp.push({id:Date.now(),mid:buyer,amt:total,note,iso:today(),date:new Date().toLocaleDateString('en-GB')});save();render();}
 function addDep(){let amt=+$('dAmt').value;if(!amt)return alert('টাকা লিখো');
- db.dep.push({id:Date.now(),mid:cur,amt,date:new Date().toLocaleDateString('en-GB')});save();render();}
+ db.dep.push({id:Date.now(),mid:cur,amt,iso:today(),date:new Date().toLocaleDateString('en-GB')});save();render();}
 function tog(id,k){let key=selDate+'_'+id;db.meals[key][k]=db.meals[key][k]?0:1;save();render();}
 function addMember(){let n=$('newName').value.trim();if(!n)return alert('নাম লিখো');db.members.push({id:Date.now(),name:n});save();render();}
 function editName(){let m=db.members.find(x=>x.id==cur);let n=prompt('নতুন নাম',m.name);if(n){m.name=n;save();render();}}
