@@ -62,7 +62,7 @@ if(view=='report'){let r=monthData();
  <button onclick="downloadExcel()">⬇️ Excel ডাউনলোড</button></div>
  <div class="card"><b>তারিখ অনুযায়ী সব খরচ</b>`;
  if(!r.exp.length)h+='<div>এই মাসে কোনো খরচ নাই</div>';
- r.exp.forEach(x=>h+=`<div class="row"><span>${isoOf(x)}<br>${nameOf(x.mid)}<br><small>${x.note||''}</small></span><b>৳${x.amt}</b></div><hr>`);
+ r.exp.forEach(x=>h+=`<div class="row"><span>${isoOf(x)}<br>${nameOf(x.mid)}<br><small>${x.note||''}</small></span><span><b>৳${x.amt}</b><br><button onclick="editRec('exp',${x.id})">সংশোধন</button><button class="red" onclick="delRec('exp',${x.id})">মুছো</button></span></div><hr>`);
  h+='</div><div class="card"><b>সবার হিসাব</b>';
  db.members.forEach(m=>{let meal=memberMeal(m.id,selMonth),cost=meal*r.rate;
   let d=sum(r.dep.filter(x=>x.mid==m.id),x=>x.amt),e=sum(r.exp.filter(x=>x.mid==m.id),x=>x.amt),bal=d+e-cost;
